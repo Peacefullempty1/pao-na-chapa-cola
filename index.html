@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#181818">
+<title>Cola da equipe · Pão na Chapa</title>
+<style>
+  :root {
+    --fundo: #1e1e1e; --lado: #181818; --barra: #252526; --linha: #2b2b2b; --sel: #04395e; --hover: #2a2d2e;
+    --txt: #cccccc; --forte: #ffffff; --fraco: #8b8b8b; --azul: #3794ff; --amarelo: #F5B800;
+    --mono: 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace;
+    --sans: -apple-system, 'Segoe UI', Roboto, system-ui, sans-serif
+  }
+  * { box-sizing: border-box }
+  html, body { margin: 0; height: 100% }
+  body { background: var(--fundo); color: var(--txt); font: 14px/1.5 var(--sans); -webkit-tap-highlight-color: transparent }
+  button { font: inherit; color: inherit }
+  .app { display: grid; grid-template-rows: auto auto 1fr auto; height: 100dvh }
+
+  /* topo estilo VS Code */
+  .titulo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--lado); border-bottom: 1px solid var(--linha) }
+  .titulo svg { width: 22px; height: 22px; flex: none }
+  .titulo b { color: var(--forte); font-size: 14px }
+  .titulo small { margin-left: auto; color: var(--fraco); font-size: 12px }
+  .busca { padding: 8px 10px; background: var(--lado); border-bottom: 1px solid var(--linha) }
+  .busca input { width: 100%; height: 36px; padding: 0 12px; border: 1px solid #3c3c3c; border-radius: 6px; background: #313131; color: var(--forte); font-size: 15px }
+  .busca input:focus { outline: 1px solid var(--azul); border-color: var(--azul) }
+  .busca[hidden] { display: none }
+
+  main { overflow-y: auto; -webkit-overflow-scrolling: touch }
+  .secao-cab { padding: 10px 14px 6px; color: var(--fraco); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase }
+
+  /* árvore */
+  .arvore { list-style: none; margin: 0; padding: 0 0 20px }
+  .arvore ul { list-style: none; margin: 0; padding: 0 }
+  .no { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 4px 12px 4px calc(10px + var(--n, 0) * 16px); border: 0; background: none; text-align: left; cursor: pointer; font-size: 14.5px }
+  .no:active, .no:hover { background: var(--hover) }
+  .no.sel { background: var(--sel); color: var(--forte) }
+  .seta { width: 16px; flex: none; color: var(--fraco); transition: transform .15s; font-size: 11px; text-align: center }
+  .aberta > .no .seta { transform: rotate(90deg) }
+  .ic { width: 18px; flex: none; font: 700 11px var(--mono); text-align: center }
+  .pasta > ul { display: none }
+  .pasta.aberta > ul { display: block }
+  .no .nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .no small { margin-left: auto; color: var(--fraco); font-size: 11px }
+
+  /* painel do arquivo (abre por cima, como uma aba) */
+  .painel { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-rows: auto 1fr; background: var(--fundo); transform: translateY(100%); transition: transform .22s ease }
+  .painel.on { transform: none }
+  .aba { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; min-height: 46px; background: var(--barra); border-bottom: 1px solid var(--linha) }
+  .aba .nomearq { color: var(--forte); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .aba button { margin-left: auto; width: 44px; height: 44px; border: 0; background: none; font-size: 22px; cursor: pointer }
+  .conteudo { overflow-y: auto; padding: 14px 16px 40px }
+  .caminho { margin: 0 0 12px; color: var(--fraco); font: 12px var(--mono); word-break: break-all }
+  .conteudo h2 { margin: 18px 0 8px; color: var(--fraco); font-size: 11px; letter-spacing: .08em; text-transform: uppercase }
+  .conteudo p { margin: 0 0 10px; color: var(--txt); font-size: 15.5px; line-height: 1.6 }
+  .tabela { display: grid; gap: 6px }
+  .linha { padding: 10px 12px; border: 1px solid var(--linha); border-radius: 8px; background: #252526 }
+  .linha b { display: block; color: var(--forte); font-size: 14px }
+  .linha code, .cod { color: #ce9178; font: 13px var(--mono); word-break: break-word }
+  .dica { padding: 10px 12px; border-left: 3px solid var(--amarelo); background: #2a2614; border-radius: 0 8px 8px 0 }
+  .perg { padding: 10px 12px; border-left: 3px solid var(--azul); background: #16263a; border-radius: 0 8px 8px 0 }
+  .perg b { display: block; color: var(--forte); margin-bottom: 4px }
+  .filhos { display: grid; gap: 6px }
+  .filhos button { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 8px; background: #252526; text-align: left; cursor: pointer }
+
+  /* outras abas */
+  .lista { display: grid; gap: 10px; padding: 12px 14px 30px }
+  .cartao { padding: 14px; border: 1px solid var(--linha); border-radius: 10px; background: #252526 }
+  .cartao h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--forte); font-size: 16px }
+  .cartao h3 small { margin-left: auto; color: var(--fraco); font-size: 12px; font-weight: 600 }
+  .quem { display: inline-block; margin-bottom: 8px; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 800; color: #111 }
+  .cartao ul { margin: 0; padding-left: 18px }
+  .cartao li { margin: 0 0 6px; font-size: 15px; line-height: 1.55 }
+  .fazer { margin-top: 8px; color: var(--fraco); font-size: 13px }
+  .fazer b { color: var(--amarelo) }
+  .filtro { display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px 0 }
+  .filtro button { flex: none; padding: 6px 12px; border: 1px solid var(--linha); border-radius: 99px; background: #252526; font-size: 13px; cursor: pointer }
+  .filtro button.on { border-color: var(--azul); background: var(--sel); color: var(--forte) }
+  details.cartao summary { color: var(--forte); font-weight: 600; font-size: 15px; cursor: pointer; list-style: none }
+  details.cartao summary::before { content: '›  '; color: var(--fraco) }
+  details[open].cartao summary::before { content: '⌄  ' }
+  details.cartao p { margin: 10px 0 0; font-size: 15px; line-height: 1.6 }
+  .equipe { display: grid; gap: 8px }
+  .equipe input { height: 40px; padding: 0 12px; border: 1px solid #3c3c3c; border-radius: 6px; background: #313131; color: var(--forte); font-size: 15px }
+
+  /* barra de baixo (abas) */
+  nav.abas { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--lado); border-top: 1px solid var(--linha); padding-bottom: env(safe-area-inset-bottom) }
+  nav.abas button { display: grid; justify-items: center; gap: 2px; padding: 8px 2px 7px; border: 0; background: none; color: var(--fraco); font-size: 11px; cursor: pointer }
+  nav.abas button span { font-size: 19px; line-height: 1 }
+  nav.abas button.on { color: var(--forte); box-shadow: inset 0 2px 0 var(--azul) }
+  .vazio { padding: 30px 16px; color: var(--fraco); text-align: center }
+  @media (min-width: 900px) { .app { max-width: 760px; margin: 0 auto; border-left: 1px solid var(--linha); border-right: 1px solid var(--linha) } .painel { max-width: 760px; margin: 0 auto } }
+  @media (prefers-reduced-motion: reduce) { .painel, .seta { transition: none } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="titulo">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#3794ff" d="M17 2l5 2.5v15L17 22 7.5 13.5 3.5 16.5 2 15.7V8.3l1.5-.8 4 3L17 2zm0 5.6L11.5 12 17 16.4z"/></svg>
+    <b id="tituloAba">EXPLORER · Hamburgueria-projeto</b><small>cola da equipe</small>
+  </div>
+  <div class="busca" id="buscaBox"><input id="busca" type="search" placeholder="Buscar arquivo ou assunto (ex.: carrinho, RLS, QR)" autocomplete="off"></div>
+  <main id="tela"></main>
+  <nav class="abas" aria-label="Seções">
+    <button type="button" data-aba="arquivos" class="on"><span>📁</span>Arquivos</button>
+    <button type="button" data-aba="onde"><span>🔎</span>Onde fica</button>
+    <button type="button" data-aba="roteiro"><span>🎤</span>Roteiro</button>
+    <button type="button" data-aba="perguntas"><span>❓</span>Perguntas</button>
+    <button type="button" data-aba="resumo"><span>⚡</span>Resumo</button>
+  </nav>
+</div>
+<div class="painel" id="painel" aria-hidden="true">
+  <div class="aba"><span id="painelIc" class="ic"></span><span class="nomearq" id="painelNome"></span><button type="button" id="fechar" aria-label="Fechar">×</button></div>
+  <div class="conteudo" id="painelCorpo"></div>
+</div>
+
+<script src="dados.js"></script>
+<script>
+(function () {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tela = $('#tela');
+  const CORES = ['#F5B800', '#7fb6ff', '#ff8fb5', '#9be28f'];
+  let equipe = window.EQUIPE.slice();
+  try { const s = JSON.parse(localStorage.getItem('cola_equipe') || 'null'); if (Array.isArray(s) && s.length === 4) equipe = s; } catch (e) { /* usa o padrão */ }
+
+  // ícones por tipo, no estilo do VS Code
+  function icone(nome, pasta, aberta) {
+    if (pasta) return `<span class="ic">${aberta ? '📂' : '📁'}</span>`;
+    const ext = nome.split('.').pop().toLowerCase();
+    const m = { html: ['<>', '#e44d26'], css: ['#', '#42a5f5'], js: ['JS', '#f1e05a'], ts: ['TS', '#3178c6'], sql: ['DB', '#4ec9b0'], md: ['ⓘ', '#519aba'], webmanifest: ['{}', '#cbcb41'], json: ['{}', '#cbcb41'], svg: ['◈', '#ffb13b'], png: ['▣', '#a074c4'], jpg: ['▣', '#a074c4'], mp4: ['▶', '#e05561'] }[ext] || ['•', '#999'];
+    return `<span class="ic" style="color:${m[1]}">${m[0]}</span>`;
+  }
+
+  // caminho completo de cada item
+  const TODOS = [];
+  (function marcar(lista, base) { lista.forEach(it => { it.caminho = base ? base + '/' + it.n : it.n; TODOS.push(it); if (it.f) marcar(it.f, it.caminho); }); })(window.ARVORE, '');
+
+  /* ---------- aba Arquivos ---------- */
+  const abertas = new Set();
+  function arvore(lista, nivel) {
+    return lista.map(it => {
+      const pasta = !!it.f;
+      const ab = abertas.has(it.caminho);
+      const qtd = pasta ? `<small>${it.f.length}</small>` : '';
+      return `<li class="${pasta ? 'pasta' : 'arq'}${ab ? ' aberta' : ''}">
+        <button type="button" class="no" style="--n:${nivel}" data-c="${esc(it.caminho)}">${pasta ? '<span class="seta">›</span>' : '<span class="seta"></span>'}${icone(it.n, pasta, ab)}<span class="nome">${esc(it.n)}</span>${qtd}</button>
+        ${pasta ? `<ul>${arvore(it.f, nivel + 1)}</ul>` : ''}</li>`;
+    }).join('');
+  }
+  function telaArquivos() {
+    const q = norm($('#busca').value);
+    if (q) {
+      const achados = TODOS.filter(it => norm([it.caminho, it.d, (it.o || []).map(x => x.join(' ')).join(' '), it.m, (it.q || []).join(' ')].join(' ')).includes(q));
+      tela.innerHTML = `<div class="secao-cab">${achados.length} resultado(s)</div>` + (achados.length ? `<ul class="arvore">${achados.map(it => `<li><button type="button" class="no" data-c="${esc(it.caminho)}">${icone(it.n, !!it.f)}<span class="nome">${esc(it.caminho)}</span></button></li>`).join('')}</ul>` : '<p class="vazio">Nada encontrado.</p>');
+      return;
+    }
+    tela.innerHTML = `<div class="secao-cab">Toque numa pasta para abrir · num arquivo para ver a explicação</div><ul class="arvore">${arvore(window.ARVORE, 0)}</ul>`;
+  }
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  function abrirItem(it) {
+    $('#painelIc').outerHTML = icone(it.n, !!it.f).replace('class="ic"', 'class="ic" id="painelIc"');
+    $('#painelNome').textContent = it.n;
+    let h = `<p class="caminho">Hamburgueria-projeto/${esc(it.caminho)}</p>`;
+    h += `<h2>O que é</h2><p>${esc(it.d || (it.f ? 'Pasta com ' + it.f.length + ' itens.' : ''))}</p>`;
+    if (it.o && it.o.length) h += `<h2>Onde fica · procure com Ctrl+Shift+F</h2><div class="tabela">${it.o.map(x => `<div class="linha"><b>${esc(x[0])}</b><code>${esc(x[1])}</code></div>`).join('')}</div>`;
+    if (it.m) h += `<h2>Se precisar mudar</h2><p class="dica">${esc(it.m)}</p>`;
+    if (it.q) h += `<h2>Se o professor perguntar</h2><div class="perg"><b>${esc(it.q[0])}</b>${esc(it.q[1])}</div>`;
+    if (it.f) h += `<h2>Dentro desta pasta</h2><div class="filhos">${it.f.map(x => `<button type="button" data-c="${esc(x.caminho)}">${icone(x.n, !!x.f)}<span>${esc(x.n)}</span></button>`).join('')}</div>`;
+    $('#painelCorpo').innerHTML = h;
+    $('#painelCorpo').scrollTop = 0;
+    $('#painel').classList.add('on'); $('#painel').setAttribute('aria-hidden', 'false');
+  }
+  function fecharItem() { $('#painel').classList.remove('on'); $('#painel').setAttribute('aria-hidden', 'true'); }
+  $('#fechar').addEventListener('click', fecharItem);
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-c]');
+    if (!b) return;
+    const it = TODOS.find(x => x.caminho === b.dataset.c);
+    if (!it) return;
+    if (it.f && b.classList.contains('no') && !$('#busca').value) {
+      // pasta: abre/fecha; segundo toque numa pasta aberta mostra a explicação
+      if (abertas.has(it.caminho)) { abertas.delete(it.caminho); } else { abertas.add(it.caminho); }
+      telaArquivos();
+      if (abertas.has(it.caminho) && it.d) mostrarDicaPasta(it);
+      return;
+    }
+    abrirItem(it);
+  });
+  // explicação curta da pasta logo abaixo do nome
+  function mostrarDicaPasta(it) {
+    const btn = tela.querySelector(`[data-c="${CSS.escape(it.caminho)}"]`);
+    if (!btn) return;
+    const p = document.createElement('div');
+    p.style.cssText = 'padding:2px 14px 8px calc(36px + var(--n,0)*16px);color:#8b8b8b;font-size:13px';
+    p.style.setProperty('--n', btn.style.getPropertyValue('--n'));
+    p.innerHTML = `${esc(it.d)} <a href="#" data-c="${esc(it.caminho)}" style="color:#3794ff">ver mais</a>`;
+    p.querySelector('a').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); abrirItem(it); });
+    btn.after(p);
+  }
+
+  /* ---------- aba Onde fica ---------- */
+  function telaOnde() {
+    const q = norm($('#busca').value);
+    const l = window.ONDE.filter(x => !q || norm(x.join(' ')).includes(q));
+    tela.innerHTML = `<div class="secao-cab">Elemento da tela → arquivo → o que procurar</div><div class="lista">${l.map(x => `<div class="cartao"><h3>${esc(x[0])}</h3><div class="cod">${esc(x[1])}</div><div class="fazer">Procure: <b>${esc(x[2])}</b></div></div>`).join('') || '<p class="vazio">Nada encontrado.</p>'}</div>`;
+  }
+
+  /* ---------- aba Roteiro ---------- */
+  let filtroQuem = -2;
+  function telaRoteiro() {
+    const r = window.ROTEIRO;
+    const total = r.length;
+    const filtros = `<div class="filtro"><button type="button" data-q="-2" class="${filtroQuem === -2 ? 'on' : ''}">Todos</button>${equipe.map((n, i) => `<button type="button" data-q="${i}" class="${filtroQuem === i ? 'on' : ''}">${esc(n)}</button>`).join('')}<button type="button" data-q="eq">✎ Equipe</button></div>`;
+    const partes = r.map((p, i) => ({ p, i })).filter(x => filtroQuem === -2 || x.p.quem === filtroQuem);
+    tela.innerHTML = filtros + `<div class="lista">${partes.map(({ p, i }) => `<div class="cartao">
+        <h3>${i + 1}/${total} · ${esc(p.titulo)}<small>${esc(p.t)}</small></h3>
+        ${p.quem >= 0 ? `<span class="quem" style="background:${CORES[p.quem]}">${esc(equipe[p.quem])}</span>` : '<span class="quem" style="background:#888">Todos</span>'}
+        <ul>${p.fala.map(f => `<li>${esc(f.replace('[nomes]', equipe.join(', ')))}</li>`).join('')}</ul>
+        ${p.fazer ? `<div class="fazer"><b>Na tela:</b> ${esc(p.fazer)}</div>` : ''}</div>`).join('') || '<p class="vazio">Essa pessoa não tem partes no roteiro.</p>'}</div>`;
+  }
+  tela.addEventListener('click', e => {
+    const b = e.target.closest('[data-q]');
+    if (!b) return;
+    if (b.dataset.q === 'eq') return telaEquipe();
+    filtroQuem = Number(b.dataset.q); telaRoteiro();
+  });
+  function telaEquipe() {
+    tela.innerHTML = `<div class="lista"><div class="cartao"><h3>Nomes da equipe</h3><p style="margin:0 0 10px;color:#8b8b8b">Fica salvo só neste celular. A pessoa 1 apresenta a maior parte.</p>
+      <div class="equipe">${equipe.map((n, i) => `<input data-i="${i}" value="${esc(n)}" aria-label="Pessoa ${i + 1}">`).join('')}</div>
+      <p style="margin:12px 0 0"><button type="button" id="salvarEq" style="padding:8px 14px;border:0;border-radius:6px;background:#0e639c;color:#fff">Salvar</button></p></div></div>`;
+    $('#salvarEq').addEventListener('click', () => {
+      equipe = [...tela.querySelectorAll('[data-i]')].map((x, i) => x.value.trim() || window.EQUIPE[i]);
+      try { localStorage.setItem('cola_equipe', JSON.stringify(equipe)); } catch (e) { /* sem armazenamento */ }
+      filtroQuem = -2; telaRoteiro();
+    });
+  }
+
+  /* ---------- aba Perguntas ---------- */
+  function telaPerguntas() {
+    const q = norm($('#busca').value);
+    const l = window.PERGUNTAS.filter(x => !q || norm(x.join(' ')).includes(q));
+    tela.innerHTML = `<div class="secao-cab">Toque na pergunta para ver a resposta</div><div class="lista">${l.map(x => `<details class="cartao"><summary>${esc(x[0])}</summary><p>${esc(x[1])}</p></details>`).join('') || '<p class="vazio">Nada encontrado.</p>'}</div>`;
+  }
+
+  /* ---------- aba Resumo ---------- */
+  function telaResumo() {
+    tela.innerHTML = `<div class="secao-cab">O projeto em 30 segundos</div><div class="lista">${window.RESUMO.map(x => `<div class="cartao"><h3>${esc(x[0])}</h3><p style="margin:0;font-size:15px;line-height:1.6">${esc(x[1])}</p></div>`).join('')}</div>`;
+  }
+
+  /* ---------- navegação ---------- */
+  const TELAS = { arquivos: telaArquivos, onde: telaOnde, roteiro: telaRoteiro, perguntas: telaPerguntas, resumo: telaResumo };
+  const TITULOS = { arquivos: 'EXPLORER · Hamburgueria-projeto', onde: 'ONDE FICA NO CÓDIGO', roteiro: 'ROTEIRO DA APRESENTAÇÃO', perguntas: 'PERGUNTAS DO PROFESSOR', resumo: 'RESUMO RÁPIDO' };
+  let aba = 'arquivos';
+  function ir(nova) {
+    aba = nova;
+    document.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
+    $('#tituloAba').textContent = TITULOS[aba];
+    $('#buscaBox').hidden = aba === 'roteiro' || aba === 'resumo';
+    tela.scrollTop = 0;
+    TELAS[aba]();
+  }
+  document.querySelectorAll('[data-aba]').forEach(b => b.addEventListener('click', () => { fecharItem(); ir(b.dataset.aba); }));
+  $('#busca').addEventListener('input', () => TELAS[aba]());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharItem(); });
+  ir('arquivos');
+})();
+</script>
+</body>
+</html>
